@@ -1,0 +1,123 @@
+site: SmartBranch360
+
+vlans:
+  - id: 10
+    name: Employee
+    subnet: 10.10.10.0/24
+    gateway: 10.10.10.1
+    dhcp: true
+    dhcp_range_start: 10.10.10.10
+    dhcp_range_end: 10.10.10.200
+    dns: 10.10.30.10
+    purpose: Wired employee PCs
+
+  - id: 20
+    name: Guest
+    subnet: 10.10.20.0/24
+    gateway: 10.10.20.1
+    dhcp: true
+    dhcp_range_start: 10.10.20.10
+    dhcp_range_end: 10.10.20.200
+    dns: 8.8.8.8
+    purpose: Guest Wi-Fi via Wireless AP
+
+  - id: 30
+    name: Server
+    subnet: 10.10.30.0/24
+    gateway: 10.10.30.1
+    dhcp: false
+    purpose: Internal server (DNS + file share)
+
+  - id: 99
+    name: Management
+    subnet: 10.10.99.0/24
+    gateway: 10.10.99.1
+    dhcp: false
+    purpose: Network administration via SSH
+
+devices:
+  - name: R1
+    type: router
+    interfaces:
+      - name: G0/0.10
+        vlan: 10
+        ip: 10.10.10.1
+      - name: G0/0.20
+        vlan: 20
+        ip: 10.10.20.1
+      - name: G0/0.30
+        vlan: 30
+        ip: 10.10.30.1
+      - name: G0/0.99
+        vlan: 99
+        ip: 10.10.99.1
+      - name: G0/1
+        role: nat_outside
+
+  - name: SW1
+    type: switch
+    management_ip: 10.10.99.2
+    management_vlan: 99
+    trunks:
+      - interface: G0/1
+        to: R1
+        allowed_vlans: [10, 20, 30, 99]
+      - interface: G0/2
+        to: SW2
+        allowed_vlans: [10, 20, 30, 99]
+    access_ports:
+      - interface: Fa0/10
+        vlan: 30
+        device: SRV1
+      - interface: Fa0/11
+        vlan: 99
+        device: MGMT-PC
+
+  - name: SW2
+    type: switch
+    management_ip: 10.10.99.3
+    management_vlan: 99
+    trunks:
+      - interface: G0/1
+        to: SW1
+        allowed_vlans: [10, 20, 30, 99]
+    access_ports:
+      - interface: Fa0/1
+        vlan: 10
+        device: EMP-PC1
+      - interface: Fa0/2
+        vlan: 10
+        device: EMP-PC2
+      - interface: Fa0/3
+        vlan: 10
+        device: EMP-PC3
+      - interface: Fa0/4
+        vlan: 10
+        device: EMP-PC4
+      - interface: Fa0/5
+        vlan: 20
+        device: AP1
+
+  - name: SRV1
+    type: server
+    vlan: 30
+    ip: 10.10.30.10
+    gateway: 10.10.30.1
+
+  - name: MGMT-PC
+    type: pc
+    vlan: 99
+    ip: 10.10.99.10
+    gateway: 10.10.99.1
+
+security:
+  ssh_allowed_vlan: 99
+  guest_blocked_vlans: [30, 99]
+  acl_name: GUEST_BLOCK
+  acl_interface: G0/0.20
+  acl_direction: in
+
+nat:
+  inside_vlans: [10, 20, 30, 99]
+  outside_interface: G0/1
+  acl_name: NAT_ACL

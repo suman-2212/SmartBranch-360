@@ -1,0 +1,128 @@
+! ============================================================
+! SmartBranch 360 — Router R1 Configuration
+! Phases 9-19: Inter-VLAN Routing, DHCP, NAT, ACL, SSH
+! Paste this into R1 CLI in Packet Tracer
+! ============================================================
+
+enable
+configure terminal
+hostname R1
+
+! ============================================================
+! PHASE 11 — Sub-interfaces (Router-on-a-Stick)
+! ============================================================
+interface GigabitEthernet0/0
+ no shutdown
+
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 10.10.10.1 255.255.255.0
+ ip helper-address 10.10.10.1
+ description VLAN10-EMPLOYEE
+ no shutdown
+
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 10.10.20.1 255.255.255.0
+ description VLAN20-GUEST
+ no shutdown
+
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ ip address 10.10.30.1 255.255.255.0
+ description VLAN30-SERVER
+ no shutdown
+
+interface GigabitEthernet0/0.99
+ encapsulation dot1Q 99
+ ip address 10.10.99.1 255.255.255.0
+ description VLAN99-MANAGEMENT
+ no shutdown
+
+! ============================================================
+! WAN Interface (NAT Outside)
+! ============================================================
+interface GigabitEthernet0/1
+ ip address dhcp
+ ip nat outside
+ description WAN-TO-INTERNET
+ no shutdown
+
+! ============================================================
+! PHASE 12 — DHCP Pools
+! ============================================================
+
+! Exclude static/reserved addresses
+ip dhcp excluded-address 10.10.10.1 10.10.10.9
+ip dhcp excluded-address 10.10.20.1 10.10.20.9
+
+! Employee DHCP Pool
+ip dhcp pool EMPLOYEE
+ network 10.10.10.0 255.255.255.0
+ default-router 10.10.10.1
+ dns-server 10.10.30.10
+ lease 1
+
+! Guest DHCP Pool
+ip dhcp pool GUEST
+ network 10.10.20.0 255.255.255.0
+ default-router 10.10.20.1
+ dns-server 8.8.8.8
+ lease 1
+
+! ============================================================
+! PHASE 15 — NAT Configuration
+! ============================================================
+access-list 1 permit 10.10.0.0 0.0.255.255
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+
+interface GigabitEthernet0/0.10
+ ip nat inside
+
+interface GigabitEthernet0/0.20
+ ip nat inside
+
+interface GigabitEthernet0/0.30
+ ip nat inside
+
+interface GigabitEthernet0/0.99
+ ip nat inside
+
+! ============================================================
+! PHASE 18 — ACL: Guest Isolation
+! Block Guest from Server and Management VLANs
+! ============================================================
+ip access-list extended GUEST_BLOCK
+ deny   ip 10.10.20.0 0.0.0.255 10.10.30.0 0.0.0.255
+ deny   ip 10.10.20.0 0.0.0.255 10.10.99.0 0.0.0.255
+ permit ip any any
+
+interface GigabitEthernet0/0.20
+ ip access-group GUEST_BLOCK in
+
+! ============================================================
+! PHASE 19 — SSH Configuration
+! Restrict SSH to Management VLAN only
+! ============================================================
+ip domain-name smartbranch.local
+username admin privilege 15 secret Admin@360
+
+crypto key generate rsa modulus 1024
+
+ip ssh version 2
+
+! ACL: Allow SSH only from Management VLAN
+ip access-list standard SSH_MGMT_ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny   any
+
+line vty 0 4
+ login local
+ transport input ssh
+ access-class SSH_MGMT_ONLY in
+
+! ============================================================
+! Save
+! ============================================================
+end
+write memory

@@ -1,0 +1,91 @@
+! ============================================================
+! SmartBranch 360 — Switch SW1 Configuration (Core Switch)
+! Phases 9-10: VLANs, Trunk, Access Ports, SVI, SSH
+! Paste this into SW1 CLI in Packet Tracer
+! ============================================================
+
+enable
+configure terminal
+hostname SW1
+
+! ============================================================
+! PHASE 9.1 — Create VLANs
+! ============================================================
+vlan 10
+ name EMPLOYEE
+vlan 20
+ name GUEST
+vlan 30
+ name SERVER
+vlan 99
+ name MANAGEMENT
+
+! ============================================================
+! PHASE 10 — Trunk Ports
+! ============================================================
+
+! Trunk to Router R1
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,99
+ description TRUNK-TO-R1
+ no shutdown
+
+! Trunk to SW2
+interface GigabitEthernet0/2
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,99
+ description TRUNK-TO-SW2
+ no shutdown
+
+! ============================================================
+! PHASE 9.2 — Access Ports
+! ============================================================
+
+! Server port — VLAN 30
+interface FastEthernet0/10
+ switchport mode access
+ switchport access vlan 30
+ description SERVER-SRV1
+ no shutdown
+
+! Management PC — VLAN 99
+interface FastEthernet0/11
+ switchport mode access
+ switchport access vlan 99
+ description MGMT-PC
+ no shutdown
+
+! ============================================================
+! Management SVI (for SSH access to switch)
+! ============================================================
+interface vlan 99
+ ip address 10.10.99.2 255.255.255.0
+ description MANAGEMENT-SVI
+ no shutdown
+
+ip default-gateway 10.10.99.1
+
+! ============================================================
+! SSH Configuration
+! ============================================================
+ip domain-name smartbranch.local
+username admin privilege 15 secret Admin@360
+
+crypto key generate rsa modulus 1024
+ip ssh version 2
+
+ip access-list standard SSH_MGMT_ONLY
+ permit 10.10.99.0 0.0.0.255
+ deny   any
+
+line vty 0 4
+ login local
+ transport input ssh
+ access-class SSH_MGMT_ONLY in
+
+! ============================================================
+! Save
+! ============================================================
+end
+write memory

@@ -1,0 +1,18 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Generated report (optional to track)
+python-checker/sample_report.txt
+
+# Packet Tracer file (large binary — add after building)
+# packet-tracer/SmartBranch360.pkt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+*.swp
